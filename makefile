@@ -1,4 +1,5 @@
 ARCH ?= 32
+SHELL := /bin/bash
 CXX := clang
 CFLAGS := -m$(ARCH) -O3
 
@@ -27,4 +28,10 @@ test: fcl tlin.fth
 	fasm tlin.asm tlin
 	chmod +x tlin
 	./tlin
+
+bench-test: fcl bench.fth
+	./fcl bench.fth > bench.asm
+	fasm bench.asm bench
+	chmod +x bench
+	time ./bench
 	

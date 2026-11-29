@@ -269,6 +269,7 @@ void codeStmt() {
     code[0] = 0;
     next_line();
     while (!strEq(cur_line, "end-code\n")) {
+        if (is_eof) { msg(1, "missing end-code"); }
         char *cp = cur_line;
         while (BTWI(*cp, 1, 32)) { cp++; }
         hHere += strlen(cp) + 1;
@@ -337,7 +338,7 @@ void statement() {
     else if (accept("a!"))     { gen(ASTO); gen(POPA); }
     else if (accept("a+"))     { gen(AINC); }
     else if (accept("a-"))     { gen(ADEC); }
-    else if (accept("("))      { while (!accept(")")) { next_token(); } }
+    else if (accept("("))      { while (!accept(")")) { next_token(); if (!token[0]) { msg(1, "missing )"); } } }
     else if (accept(""))       { return; }
     else { msg(1, "syntax error"); }
 }
@@ -360,7 +361,7 @@ void generateIRL() {
     here = 0;
     next_token();
     while (ch != EOF) {
-        if (accept("("))          { while (!accept(")")) { next_token(); } }
+        if (accept("("))          { while (!accept(")")) { next_token(); if (!token[0]) { msg(1, "missing )"); } } }
         else if (accept("var"))   { doVar(); continue; }
         else if (accept("code"))  { codeStmt(); }
         else if (accept(":"))     {
@@ -368,6 +369,7 @@ void generateIRL() {
             gen1(DEF, addSymbol(token, 'F'));
             while (1) {
                 next_token();
+                if (!token[0]) { msg(1, "missing ;"); }
                 statement();
                 if (accept(";")) { break; }
             }

@@ -566,7 +566,7 @@ F61: ; t11
 	MOV  EAX, 115
 	CALL F3 ; emit
 	PUSH EAX
-	MOV  EAX, 999
+	MOV  EAX, 1000
 	CALL F27 ; Mil
 	PUSH EAX
 	CALL F34 ; (.)
