@@ -292,6 +292,26 @@ var (limit)
 ;
 ```
 
+### Command-Line Arguments (Linux)
+```forth
+: main ( -- exit-code )
+    argc 2 < if 0 exit then   // no argument given
+    1 arg c@ ;                // exit code = first character of argv[1]
+
+: bye code ( exit-code-- )
+    mov ebx, eax
+    mov eax, 1
+    int 0x80
+end-code
+;
+```
+Build and run:
+```
+fcl args.fth > args.asm
+fasm args.asm args
+./args Zed        # exit code 90 ('Z')
+```
+
 ## Compilation Process
 
 1. **Input Processing** - Read source file (error if no argument provided)
