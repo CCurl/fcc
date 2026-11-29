@@ -5,6 +5,7 @@ segment readable executable
 start:
 	LEA  EBP, [rstk]
 	LEA  EDI, [locs]
+	MOV  [ARGSP], ESP
 	CALL F37
 	JMP  F4
 ;---------------------------------------------
@@ -349,5 +350,6 @@ I28      rd   1 ; base
 I29      rd  32 ; buf
 I30      rd   1 ; #n
 A        rd   1
+ARGSP    rd   1
 rstk     rd 256
 locs     rd 500

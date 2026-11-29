@@ -23,19 +23,20 @@ FILE *input_fp = NULL;
 
 //---------------------------------------------------------------------------
 // Utilities
-void push(int x) { stk[++sp] = x; }
-int pop() { return stk[sp--]; }
-int strEq(char *s1, char *s2) { return (strcmp(s1, s2) == 0) ? 1 : 0; }
-int accept(char *str) { return strEq(token, str); }
-char *asmName(int i) { return symbols[i].asmName; }
-void gen(int op) { ++here; opcodes[here] = op; }
-void gen1(int op, int a1) { gen(op); arg1[here] = a1; }
-
 void msg(int fatal, char *s) {
     fprintf(stderr, "\n%s at(%d, %d)\n%s", s, cur_lnum, cur_off, cur_line);
     for (int i = 2; i < cur_off; i++) { fprintf(stderr, " "); } fprintf(stderr, "^");
     if (fatal) { fprintf(stderr, "\n%s (see output for details)\n", s); exit(1); }
 }
+
+void qStack() { if (sp <= 0) { msg(1, "unmatched control word"); } }
+void push(int x) { stk[++sp] = x; }
+int pop() { qStack(); return stk[sp--]; }
+int strEq(char *s1, char *s2) { return (strcmp(s1, s2) == 0) ? 1 : 0; }
+int accept(char *str) { return strEq(token, str); }
+char *asmName(int i) { return symbols[i].asmName; }
+void gen(int op) { ++here; opcodes[here] = op; }
+void gen1(int op, int a1) { gen(op); arg1[here] = a1; }
 
 char *hAlloc(int sz) {
     int newHere = hHere + sz;
@@ -126,7 +127,7 @@ enum {
     , AND, OR, XOR, LT, GT, EQ, NEQ, PLEQ, DECTOS, INCTOS
     , POPA, PUSHA, SWAP, SP4, JMP, JMPZ, JMPNZ, TARGET
     , CALL, RETURN, MOVAB, MOVAC, MOVAD, SYS, POPB, TESTA
-    , CODE, ADDEDI, SUBEDI, EDIOFF, AFET, ASTO, AINC, ADEC
+    , CODE, ADDEDI, SUBEDI, EDIOFF, AFET, ASTO, AINC, ADEC, ARGC, ARG
 };
 
 int optimizeIRL() {
@@ -244,6 +245,8 @@ void genCode() {
             BCASE ASTO:    printf("\n\tMOV  [A], EAX");
             BCASE AINC:    printf("\n\tINC  [A]");
             BCASE ADEC:    printf("\n\tDEC  [A]");
+            BCASE ARGC:    printf("\n\tPUSH EAX\n\tMOV  EAX, [ARGSP]\n\tMOV  EAX, [EAX]");
+            BCASE ARG:     printf("\n\tMOV  ECX, [ARGSP]\n\tMOV  EAX, [ECX+EAX*4+4]");
         }
     }
 }
@@ -301,6 +304,12 @@ void statement() {
     else if (accept("while"))  { gen(TESTA); gen(POPA); gen1(JMPNZ, pop()); }
     else if (accept("until"))  { gen(TESTA); gen(POPA); gen1(JMPZ, pop()); }
     else if (accept("again"))  { gen1(JMP, pop()); }
+#ifdef _WIN32
+    else if (accept("argc") || accept("arg")) { msg(1, "argc and arg are only supported on Linux"); }
+#else
+    else if (accept("argc"))   { gen(ARGC); }
+    else if (accept("arg"))    { gen(ARG); }
+#endif
     else if (accept("exit"))   { gen(RETURN); }
     else if (accept("dup"))    { gen(PUSHA); }
     else if (accept("drop"))   { gen(POPA); }
@@ -429,10 +438,14 @@ void genSysSpecific(int seg) {
 }
 
 void genStartupCode() {
+    int mainSym = findSymbol("main", 'F');
+    int byeSym = findSymbol("bye", 'F');
+    if (!mainSym) { msg(1, "missing word: main"); }
+    if (!byeSym) { msg(1, "missing word: bye"); }
     printf("\n;=============================================");
-    printf("\nstart:\n\tLEA  EBP, [rstk]\n\tLEA  EDI, [locs]");
-    printf("\n\tCALL %s", asmName(findSymbol("main", 'F')));
-    printf("\n\tJMP  %s", asmName(findSymbol("bye", 'F')));
+    printf("\nstart:\n\tLEA  EBP, [rstk]\n\tLEA  EDI, [locs]\n\tMOV  [ARGSP], ESP");
+    printf("\n\tCALL %s", asmName(mainSym));
+    printf("\n\tJMP  %s", asmName(byeSym));
     printf("\n;---------------------------------------------");
     printf("\nRETtoEBP: ; Move the return addr to the [EBP] stack");
     printf("\n\tPOP  ESI ; NB: ESI is destroyed");
@@ -467,6 +480,7 @@ void generateCode() {
         }
     }
     printf("\nA        rd   1");
+    printf("\nARGSP    rd   1");
     printf("\nrstk     rd 256");
     printf("\nlocs     rd %d\n", LOCS_SZ);
     genSysSpecific('I');

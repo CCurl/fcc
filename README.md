@@ -192,6 +192,8 @@ c!                  // Store 8-bit (byte) value to address
 ->reg3              // Copy TOS to ECX
 ->reg4              // Copy TOS to EDX
 sys                 // Execute system call (INT 0x80)
+argc                // Push the number of command-line arguments (Linux only)
+arg                 // ( n -- s ) Replace n with argv[n], a C string address (Linux only)
 +locs               // Add 24 to EDI (allocate 6 locals)
 -locs               // Subtract 24 from EDI (free last 6 locals)
 l0..l5              // Push addr of local #x to the stack
@@ -241,6 +243,7 @@ end-code
 - ELF executable format
 - No external library dependencies
 - Direct system calls via `sys` command or `code`
+- Command-line arguments via `argc` and `arg` (argv[0] is the program name; `arg` is not bounds-checked, so only index `argc` is guaranteed to return 0)
 - Custom function call convention using EBP stack
 
 **Windows (32-bit):**
@@ -270,12 +273,12 @@ end-code
 
 var (counter)
 : counter  ( --n )  (counter) @ ;
-: counter! (n -- )  (counter) ! ;
+: counter! ( n -- )  (counter) ! ;
 : increment counter 1+ counter! ;
 
 var (limit)
 : limit  ( --n )  (limit) @ ;
-: limit! (n -- )  (limit) ! ;
+: limit! ( n -- )  (limit) ! ;
 
 : mil ( n--m ) 1000 dup * * ;
 
@@ -301,6 +304,7 @@ var (limit)
 
 ### Current Limitations
 - No built-in I/O functions (must use system calls via `sys`)
+- `argc` and `arg` are not available on Windows
 - Limited error checking and recovery (errors output to stderr)
 - No floating-point support
 - Fixed-size tables and heap
