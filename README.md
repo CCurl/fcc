@@ -13,22 +13,15 @@ FCC is a minimal and pedagogical Forth compiler written in a single C file that 
 
 - **fcc.c**: The Forth compiler source code
 - **binaries/fcl**:  The Forth compiler for Linux
-- **binaries/fcw.exe**:  The Forth compiler for Windows
 
 ## Architecture
 
 The compiler follows a streamlined three-phase approach:
 1. **IRL Generation** - Parse source and generate Intermediate Representation Language (IRL)
 2. **Iterative Optimization** - Repeatedly perform peephole optimizations until no changes
-3. **Code Generation** - Output platform-specific assembly code (Linux/Windows)
+3. **Code Generation** - Output Linux (ELF) assembly code
 
 ## Building the FCC compiler
-
-### Windows
-- There is a solution file `fcc.sln`.
-- This is a 32-bit system, so only the 32-bit configuration is supported.
-- It makes a program named `fcw.exe`.
-- `fcw.exe` is the Forth Compiler for Windows.
 
 ### Linux
 - There is a Makefile.
@@ -36,17 +29,16 @@ The compiler follows a streamlined three-phase approach:
 - `make` creates a program named `fcl`.
 - `fcl` is the Forth Compiler for Linux.
 
-## Building a program using the FCL/FCW compiler
-- Run `fcw` or `fcl` depending on if you are running Windows or Linux.
-- The programs take a single parameter, the name of a source file.
-- The programs write the generated source to stdout.
+## Building a program using the FCL compiler
+- Run `fcl`.
+- The program takes a single parameter, the name of a source file.
+- The program writes the generated source to stdout.
 - Any errors detected are written to stderr.
 - Redirect the output into a file (e.g. - `fcl pgm.fh > pgm.asm`).
 - Execute `fasm` using that file for input (e.g. - `fasm pgm.asm`).
 
 ### Examples:
-- Linux: see the Makefile for the 'test' target.
-- Windows: see the 'make.bat' file.
+- See the Makefile for the 'test' target.
 
 ### Constants and Configuration
 
@@ -192,8 +184,8 @@ c!                  // Store 8-bit (byte) value to address
 ->reg3              // Copy TOS to ECX
 ->reg4              // Copy TOS to EDX
 sys                 // Execute system call (INT 0x80)
-argc                // Push the number of command-line arguments (Linux only)
-arg                 // ( n -- s ) Replace n with argv[n], a C string address (Linux only)
+argc                // Push the number of command-line arguments
+arg                 // ( n -- s ) Replace n with argv[n], a C string address
 +locs               // Add 24 to EDI (allocate 6 locals)
 -locs               // Subtract 24 from EDI (free last 6 locals)
 l0..l5              // Push addr of local #x to the stack
@@ -246,11 +238,6 @@ end-code
 - Command-line arguments via `argc` and `arg` (argv[0] is the program name; `arg` is not bounds-checked, so only index `argc` is guaranteed to return 0)
 - Custom function call convention using EBP stack
 
-**Windows (32-bit):**
-- PE executable format
-- Windows API integration
-- Built-in console output support
-
 **Common Features:**
 - Enhanced optimization with iterative peephole passes
 - Uses EDI to point to a `locs` array for local storage
@@ -292,7 +279,7 @@ var (limit)
 ;
 ```
 
-### Command-Line Arguments (Linux)
+### Command-Line Arguments
 ```forth
 : main ( -- exit-code )
     argc 2 < if 0 exit then   // no argument given
@@ -324,7 +311,6 @@ fasm args.asm args
 
 ### Current Limitations
 - No built-in I/O functions (must use system calls via `sys`)
-- `argc` and `arg` are not available on Windows
 - Limited error checking and recovery (errors output to stderr)
 - No floating-point support
 - Fixed-size tables and heap

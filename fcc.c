@@ -121,7 +121,7 @@ int addSymbol(char *name, char type) {
 //---------------------------------------------------------------------------
 // IRL
 enum {
-    NOTHING, VARADDR, LIT, LOADSTR, DEF, LITB
+    NOTHING, VARADDR, LIT, LOADSTR, DEF
     , STORE, FETCH, CSTORE, CFETCH, STOREA, FETCHA
     , ADD, ADDIMM, SUB, SUBIMM, MULT, DIVIDE, DIVMOD
     , AND, OR, XOR, LT, GT, EQ, NEQ, PLEQ, DECTOS, INCTOS
@@ -195,7 +195,6 @@ void genCode() {
         switch (op) {
             case VARADDR:  printf("\n\tLEA  EAX, [%s] ; %s", an, vn);
             BCASE LIT:     printf("\n\tMOV  EAX, %d", a1);
-            BCASE LITB:    printf("\n\tMOV  EBX, %d", a1);
             BCASE PUSHA:   printf("\n\tPUSH EAX"); // DUP
             BCASE POPA:    printf("\n\tPOP  EAX"); // DROP
             BCASE POPB:    printf("\n\tPOP  EBX");
@@ -256,14 +255,21 @@ void genCode() {
 void stringStmt() {
     int si = addSymbol("", 'S');
     symbols[si].str = &heap[hHere];
-    next_ch();
+    next_ch(); // skip opening space
     while (ch != '"') {
-        if (ch == EOF) { msg(1, "syntax error"); }
+        if (ch == EOF) { msg(1, "no closing \" found"); }
+        if (ch == '\\') {
+            next_ch();
+            if (ch == 'n') { ch = 10; }
+            else if (ch == 'r') { ch = 13; }
+            else if (ch == 't') { ch = '\t'; }
+            else if (ch == 'e') { ch = 27; }
+        }
         heap[hHere++] = ch;
         next_ch();
     }
     heap[hHere++] = 0;
-    next_ch();
+    next_ch(); // skip closing quote
     gen1(LOADSTR, si);
 }
 
@@ -304,12 +310,8 @@ void statement() {
     else if (accept("while"))  { gen(TESTA); gen(POPA); gen1(JMPNZ, pop()); }
     else if (accept("until"))  { gen(TESTA); gen(POPA); gen1(JMPZ, pop()); }
     else if (accept("again"))  { gen1(JMP, pop()); }
-#ifdef _WIN32
-    else if (accept("argc") || accept("arg")) { msg(1, "argc and arg are only supported on Linux"); }
-#else
     else if (accept("argc"))   { gen(ARGC); }
     else if (accept("arg"))    { gen(ARG); }
-#endif
     else if (accept("exit"))   { gen(RETURN); }
     else if (accept("dup"))    { gen(PUSHA); }
     else if (accept("drop"))   { gen(POPA); }
@@ -390,53 +392,6 @@ void generateIRL() {
 }
 
 //---------------------------------------------------------------------------
-void genSysSpecific(int seg) {
-#ifdef _WIN32
-    if (seg == 'S') {
-        addSymbol("bye", 'F');
-        addSymbol("emit", 'F');
-    } else if (seg == 'C') {
-        printf("format PE console");
-        printf("\ninclude 'win32ax.inc'\n");
-        printf("\n;=============================================");
-        printf("\nsection '.code' code readable executable");
-    } else if (seg == 'L') {
-        printf("\n;================== library (Windows) ==================");
-        printf("\n%s: ; bye", asmName(findSymbol("bye", 'F')));
-        printf("\n\tPUSH 0\n\tCALL [ExitProcess]");
-        printf("\n;---------------------------------------------");
-        char *s = asmName(addSymbol("pv", 'I'));
-        printf("\n%s: ; emit", asmName(findSymbol("emit", 'F')));
-        printf("\n\tCALL RETtoEBP");
-        printf("\n\tMOV [%s], EAX", s);
-        printf("\n\tcinvoke printf, \"%s\", [%s]", "%c", s);
-        printf("\n\tPOP EAX");
-        printf("\n\tJMP RETfromEBP");
-        printf("\n;=============================================");
-    } else if (seg == 'D') {
-        printf("\n\n;================== data =====================");
-        printf("\nsection '.data' data readable writeable");
-        printf("\n;---------------------------------------------");
-    } else if (seg == 'I') {
-        printf("\n;=============================================");
-        printf("\nsection '.idata' import data readable");
-        printf("\n;---------------------------------------------");
-        printf("\nlibrary msvcrt, 'msvcrt.dll', kernel32, 'kernel32.dll'");
-        printf("\nimport msvcrt, printf,'printf', getch,'_getch'");
-        printf("\nimport kernel32, ExitProcess,'ExitProcess'\n");
-    }
-#else // Must be Linux
-    if (seg == 'C') {
-        printf("format ELF executable");
-        printf("\n;================== code =====================");
-        printf("\nsegment readable executable");
-    } else if (seg == 'D') {
-        printf("\n\n;================== data =====================");
-        printf("\nsegment readable writeable");
-    }
-#endif
-}
-
 void genStartupCode() {
     int mainSym = findSymbol("main", 'F');
     int byeSym = findSymbol("bye", 'F');
@@ -460,18 +415,41 @@ void genStartupCode() {
     printf("\n\tRET");
 }
 
+void genStr(char *s) {
+    int inQuote = 0;
+    char *sep = "";
+    for (; *s; s++) {
+        unsigned char c = *s;
+        if (BTWI(c, 32, 126) && (c != '"')) {
+            if (!inQuote) { printf("%s\"", sep); }
+            printf("%c", c);
+            inQuote = 1;
+        } else {
+            if (inQuote) { printf("\", %d", c); }
+            else { printf("%s%d", sep, c); }
+            inQuote = 0;
+        }
+        sep = ", ";
+    }
+    if (inQuote) { printf("\""); }
+    printf("%s0", sep);
+}
+
 void generateCode() {
-    genSysSpecific('C');
+    printf("format ELF executable");
+    printf("\n;================== code =====================");
+    printf("\nsegment readable executable");
     genStartupCode();
-    genSysSpecific('L');
     genCode();
-    genSysSpecific('D');
+    printf("\n\n;================== data =====================");
+    printf("\nsegment readable writeable");
     printf("\n\n; code: %d entries, %d used", CODE_SZ, here);
     printf("\n; heap: %d bytes, %d used", HEAP_SZ, hHere);
     printf("\n; symbols: %d entries, %d used", SYMS_SZ, numSymbols);
     for (int i = 1; i <= numSymbols; i++) {
         if (symbols[i].type == 'S') {
-            printf("\n%-8s db \"%s\", 0", asmName(i), symbols[i].str);
+            printf("\n%-8s db ", asmName(i));
+            genStr(symbols[i].str);
         }
     }
     for (int i = 1; i <= numSymbols; i++) {
@@ -483,7 +461,6 @@ void generateCode() {
     printf("\nARGSP    rd   1");
     printf("\nrstk     rd 256");
     printf("\nlocs     rd %d\n", LOCS_SZ);
-    genSysSpecific('I');
 }
 
 //---------------------------------------------------------------------------
@@ -492,7 +469,6 @@ int main(int argc, char *argv[]) {
     if (!fn) { msg(1, "no source file specified!"); }
     input_fp = fopen(fn, "rt");
     if (!input_fp) { msg(1, "cannot open source file!"); }
-    genSysSpecific('S');
     generateIRL();
     fclose(input_fp);
     while (optimizeIRL()) {}
