@@ -232,7 +232,7 @@ void genCode() {
             BCASE JMPZ:    printf("\n\tJZ   %s", vn);
             BCASE JMPNZ:   printf("\n\tJNZ  %s", vn);
             BCASE TESTA:   printf("\n\tTEST EAX, EAX");
-            BCASE CODE:    printf("\n; code\n%s; end-code", (char *)a1);
+            BCASE CODE:    printf("\n; code\n%s; end-code", &heap[a1]);
             BCASE MOVAB:   printf("\n\tMOV  EBX, EAX");
             BCASE MOVAC:   printf("\n\tMOV  ECX, EAX");
             BCASE MOVAD:   printf("\n\tMOV  EDX, EAX");
@@ -265,7 +265,8 @@ void stringStmt() {
 }
 
 void codeStmt() {
-    char *code = &heap[hHere];
+    int off = hHere;
+    char *code = &heap[off];
     code[0] = 0;
     next_line();
     while (!strEq(cur_line, "end-code\n")) {
@@ -277,7 +278,7 @@ void codeStmt() {
         next_line();
     }
     next_line();
-    gen1(CODE, (int)code);
+    gen1(CODE, off);
 }
 
 void statement() {

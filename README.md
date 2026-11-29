@@ -51,11 +51,10 @@ The compiler follows a streamlined three-phase approach:
 ### Constants and Configuration
 
 ```c
-#define VARS_SZ    500    // Maximum number of variables/symbols
-#define STRS_SZ    500    // Maximum number of string literals
 #define LOCS_SZ    500    // Size of local storage array
-#define CODE_SZ   5000    // Maximum number of IRL instructions
+#define SYMS_SZ   1000    // Maximum number of symbols
 #define HEAP_SZ   5000    // Maximum number of characters in the HEAP
+#define CODE_SZ  10000    // Maximum number of IRL instructions
 ```
 
 ### Key Data Structures
@@ -63,10 +62,10 @@ The compiler follows a streamlined three-phase approach:
 #### Symbol Table Entry (`SYM_T`)
 ```c
 typedef struct { 
-    char type;          // 'I'=Integer, 'F'=Function, 'T'=Target
+    char type;          // 'I'=Integer, 'F'=Function, 'S'=String, 'T'=Target
     char name[23];      // Symbol name
     char asmName[8];    // Generated assembly name
-    int sz;             // Size in bytes
+    int sz;             // Size in DWORDs (variables)
     char *str;          // String pointer
 } SYM_T;
 ```
@@ -255,9 +254,9 @@ end-code
 - A-register variable for quick access operations
 
 ### Error Handling
+- Unterminated constructs are fatal: a `:` without `;`, a `(` without `)`, or a `code` without `end-code`.
 - Syntax errors show line number, column, and source context
 - Fatal errors terminate compilation
-- Warnings are displayed as comments in output
 
 ### Example Program
 ```forth

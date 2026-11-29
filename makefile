@@ -1,7 +1,6 @@
-ARCH ?= 32
 SHELL := /bin/bash
 CXX := clang
-CFLAGS := -m$(ARCH) -O3
+CFLAGS := -m32 -O3
 
 # -------------------------------------------------------------------
 # Targets
