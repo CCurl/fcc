@@ -465,7 +465,7 @@ void generateCode() {
 int main(int argc, char *argv[]) {
     char *fn = (argc > 1) ? argv[1] : NULL;
     if (!fn) { msg(1, "no source file specified!"); }
-    if (strEq(fn, "-v")) { printf("FCL version 1.0\n"); return 0; }
+    if (strEq(fn, "-v")) { printf("fcl version 1.0\n"); return 0; }
     if (strEq(fn, "--")) { input_fp = stdin; }
     else { input_fp = fopen(fn, "rt"); }
     if (!input_fp) { msg(1, "cannot open source file!"); }
