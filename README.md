@@ -1,6 +1,6 @@
-# FCC Documentation (Forth Compiler written in C)
+# FCL Documentation (Forth Compiler for Linux)
 
-FCC is a minimal and pedagogical Forth compiler written in a single C file that generates assembly code for the FASM assembler. It supports a Forth-like syntax and serves as both a learning tool for compiler construction and a functional compiler for programs.
+FCL is a minimal and pedagogical Forth compiler written in a single C file that generates assembly code for the FASM assembler. It supports a Forth-like syntax and serves as both a learning tool for compiler construction and a functional compiler for programs.
 
 ## Architecture
 
@@ -9,7 +9,7 @@ The compiler follows a streamlined three-phase approach:
 2. **Iterative Optimization** - Repeatedly perform peephole optimizations until no changes
 3. **Code Generation** - Output Linux (ELF) assembly code
 
-## Building the FCC compiler
+## Building the FCL compiler
 
 ### Linux
 - There is a Makefile.
@@ -18,7 +18,7 @@ The compiler follows a streamlined three-phase approach:
 - `fcl` is the Forth Compiler for Linux.
 
 ## Building a program using the FCL compiler
-- Run `fcl`.
+- Run `fcl <source-file> > <asm-file>`.
 - The program takes a single parameter, the name of a source file.
 - The program writes the generated source to stdout.
 - Any errors detected are written to stderr.
@@ -137,6 +137,7 @@ var buf 100 allot   // Declare variable with size 100 DWORDs
 condition if        // Conditional execution
   // code
 then
+(else is not supported)
 
 begin               // Loop start
   // code
@@ -156,8 +157,6 @@ begin               // Loop start
   // code
 again               // Infinite loop (leave with exit)
 ```
-
-A `while` consumes the `begin` label, so `begin ... while ... again` is not valid.
 
 **Stack Operations:**
 ```forth
@@ -325,9 +324,9 @@ chmod +x args
 - Limited error checking and recovery (errors output to stderr)
 - No floating-point support
 - Fixed-size tables and heap
-- `else` clause not yet implemented
 
 ### Key Features
+- Compact, single-file, self-contained compiler
 - Byte and word memory access (`c@`, `c!`, `@`, `!`)
 - Direct system call support via register operations
 - Pointer arithmetic and local array access via EDI and `locs`
@@ -335,7 +334,6 @@ chmod +x args
 - A-register variable for optimized frequent access
 - Multi-base number literals (binary, decimal, hex, character)
 - Iterative optimization passes for better code generation
-- Compact, single-file, self-contained compiler
 - Clean separation of IRL generation and code emission
 - Stack-based execution model with register and pointer access
 - Enhanced error reporting with stderr output

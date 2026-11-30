@@ -9,8 +9,8 @@ CFLAGS := -m32 -O3
 
 all: fcl
 
-fcl: fcc.c
-	$(CXX) $(CFLAGS) -o fcl fcc.c
+fcl: fcl.c
+	$(CXX) $(CFLAGS) -o fcl fcl.c
 	ls -l fcl
 
 bin: all
