@@ -149,7 +149,7 @@ int optimizeIRL() {
             opcodes[i] = MOVAB;
             opcodes[i+1] = NOTHING;
         }
-        if ((op == PUSHA) && (op1 != PUSHA) && (op2 == POPB)) {
+        if ((op == PUSHA) && (op2 == POPB) && ((op1 == LIT) || (op1 == VARADDR) || (op1 == EDIOFF) || (op1 == FETCH) || (op1 == FETCHA) || (op1 == AFET) || (op1 == CFETCH))) {
              opcodes[i] = MOVAB;
              opcodes[i+2] = NOTHING;
         }

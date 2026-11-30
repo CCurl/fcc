@@ -12,7 +12,7 @@ FCC is a minimal and pedagogical Forth compiler written in a single C file that 
 ## Files
 
 - **fcc.c**: The Forth compiler source code
-- **binaries/fcl**:  The Forth compiler for Linux
+- **fcl**: The Forth compiler for Linux (built by `make` in the repo root)
 
 ## Architecture
 
@@ -25,7 +25,7 @@ The compiler follows a streamlined three-phase approach:
 
 ### Linux
 - There is a Makefile.
-- This is a 32-bit system, so only the 32-bit configuration is supported.
+- The build uses `-m32`, so 32-bit C libraries must be installed.
 - `make` creates a program named `fcl`.
 - `fcl` is the Forth Compiler for Linux.
 
@@ -34,11 +34,11 @@ The compiler follows a streamlined three-phase approach:
 - The program takes a single parameter, the name of a source file.
 - The program writes the generated source to stdout.
 - Any errors detected are written to stderr.
-- Redirect the output into a file (e.g. - `fcl pgm.fh > pgm.asm`).
-- Execute `fasm` using that file for input (e.g. - `fasm pgm.asm`).
+- Redirect the output into a file (e.g. - `fcl pgm.fth > pgm.asm`).
+- Assemble that file with `fasm` (e.g. - `fasm pgm.asm pgm`), make it executable (`chmod +x pgm`), and run it (`./pgm`).
 
 ### Examples:
-- See the Makefile for the 'test' target.
+- See the `makefile` for the `test` target.
 
 ### Constants and Configuration
 
@@ -77,7 +77,7 @@ typedef struct {
   - Decimal: `#123` or `123` (prefix `#` or none)
   - Hexadecimal: `$FF` (prefix `$`)
   - Character literals: `'Y'` (single quotes)
-  - Supports negative numbers with `-` prefix
+  - Negative numbers put the `-` after the base prefix: `-5`, `#-5`, `$-FF`, `%-101`. (`-$FF` is an error.)
 
 ### 2. Symbol Management
 - **`findSymbol(char *name, char type)`** - Locates symbol by name and type
@@ -150,13 +150,26 @@ condition if        // Conditional execution
   // code
 then
 
-begin               // Loops
+begin               // Loop start
   // code
   condition
-while               // While loop
-again               // Infinite loop
-until               // Until loop
+until               // Jump back to begin while condition is false
 ```
+
+```forth
+begin               // Loop start
+  // code
+  condition
+while               // Jump back to begin while condition is nonzero (not ANSI Forth)
+```
+
+```forth
+begin               // Loop start
+  // code
+again               // Infinite loop (leave with exit)
+```
+
+A `while` consumes the `begin` label, so `begin ... while ... again` is not valid.
 
 **Stack Operations:**
 ```forth
@@ -180,9 +193,9 @@ c!                  // Store 8-bit (byte) value to address
 **Register, Locals, and System Operations:**
 ```forth
 ->reg1              // Copy TOS to EAX (no-op, EAX is TOS)
-->reg2              // Copy TOS to EBX
-->reg3              // Copy TOS to ECX
-->reg4              // Copy TOS to EDX
+->reg2              // Move TOS to EBX (removes it from the stack)
+->reg3              // Move TOS to ECX (removes it from the stack)
+->reg4              // Move TOS to EDX (removes it from the stack)
 sys                 // Execute system call (INT 0x80)
 argc                // Push the number of command-line arguments
 arg                 // ( n -- s ) Replace n with argv[n], a C string address
@@ -201,14 +214,16 @@ a-                  // Decrement A register variable
 
 **String Literals:**
 ```forth
-s" Hello"           // Push string address to stack
+s" Hello\n"         // Push address of a zero-terminated string
 ```
+
+String escapes: `\n` (newline), `\r` (carriage return), `\t` (tab), and `\e` (escape, 27). Any other backslash sequence produces the character after the backslash, so `\"` gives `"` and `\\` gives `\`. The string ends at the next unescaped `"`.
 **Arithmetic and Logic:**
 ```forth
 + - * /             // Basic arithmetic
 /mod                // Division with quotient and remainder
 < = <> >            // Comparisons
-AND OR XOR          // Bitwise operations
+and or xor          // Bitwise operations
 ```
 
 **Source Code Comments:**
@@ -229,7 +244,7 @@ end-code
 
 ### 5. Platform-Specific Code Generation
 
-#### Cross-Platform Support
+#### Target Platform
 
 **Linux (32-bit):**
 - ELF executable format
@@ -277,6 +292,13 @@ var (limit)
   until
   // Program complete
 ;
+
+: bye code
+    xor ebx, ebx
+    mov eax, 1
+    int 0x80
+end-code
+;
 ```
 
 ### Command-Line Arguments
@@ -296,6 +318,7 @@ Build and run:
 ```
 fcl args.fth > args.asm
 fasm args.asm args
+chmod +x args
 ./args Zed        # exit code 90 ('Z')
 ```
 
