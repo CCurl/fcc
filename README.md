@@ -1,61 +1,40 @@
-# FCC Documentation (Forth Compiler written in C)
+# FCL Documentation (Forth Compiler for Linux)
 
-FCC is a minimal and pedagogical Forth compiler written in a single C file that generates assembly code for the FASM assembler. It supports a Forth-like syntax and serves as both a learning tool for compiler construction and a functional compiler for programs.
-
-## File Structure
-
-- **Author**: Chris Curl
-- **License**: MIT License (c) 2025
-- **Language**: C
-- **Target**: 32-bit x86 Assembly (FASM format)
-
-## Files
-
-- **fcc.c**: The Forth compiler source code
-- **binaries/fcl**:  The Forth compiler for Linux
-- **binaries/fcw.exe**:  The Forth compiler for Windows
+FCL is a minimal and pedagogical Forth compiler written in a single C file that generates assembly code for the FASM assembler. It supports a Forth-like syntax and serves as both a learning tool for compiler construction and a functional compiler for programs.
 
 ## Architecture
 
 The compiler follows a streamlined three-phase approach:
 1. **IRL Generation** - Parse source and generate Intermediate Representation Language (IRL)
 2. **Iterative Optimization** - Repeatedly perform peephole optimizations until no changes
-3. **Code Generation** - Output platform-specific assembly code (Linux/Windows)
+3. **Code Generation** - Output Linux (ELF) assembly code
 
-## Building the FCC compiler
-
-### Windows
-- There is a solution file `fcc.sln`.
-- This is a 32-bit system, so only the 32-bit configuration is supported.
-- It makes a program named `fcw.exe`.
-- `fcw.exe` is the Forth Compiler for Windows.
+## Building the FCL compiler
 
 ### Linux
 - There is a Makefile.
-- This is a 32-bit system, so only the 32-bit configuration is supported.
+- The build uses `-m32`, so 32-bit C libraries must be installed.
 - `make` creates a program named `fcl`.
 - `fcl` is the Forth Compiler for Linux.
 
-## Building a program using the FCL/FCW compiler
-- Run `fcw` or `fcl` depending on if you are running Windows or Linux.
-- The programs take a single parameter, the name of a source file.
-- The programs write the generated source to stdout.
+## Building a program using the FCL compiler
+- Run `fcl <source-file> > <asm-file>`.
+- The program takes a single parameter, the name of a source file.
+- The program writes the generated source to stdout.
 - Any errors detected are written to stderr.
-- Redirect the output into a file (e.g. - `fcl pgm.fh > pgm.asm`).
-- Execute `fasm` using that file for input (e.g. - `fasm pgm.asm`).
+- Redirect the output into a file (e.g. - `fcl pgm.fth > pgm.asm`).
+- Assemble that file with `fasm` (e.g. - `fasm pgm.asm pgm`), make it executable (`chmod +x pgm`), and run it (`./pgm`).
 
 ### Examples:
-- Linux: see the Makefile for the 'test' target.
-- Windows: see the 'make.bat' file.
+- See the `makefile` for the `test` target.
 
 ### Constants and Configuration
 
 ```c
-#define VARS_SZ    500    // Maximum number of variables/symbols
-#define STRS_SZ    500    // Maximum number of string literals
 #define LOCS_SZ    500    // Size of local storage array
-#define CODE_SZ   5000    // Maximum number of IRL instructions
+#define SYMS_SZ   1000    // Maximum number of symbols
 #define HEAP_SZ   5000    // Maximum number of characters in the HEAP
+#define CODE_SZ  10000    // Maximum number of IRL instructions
 ```
 
 ### Key Data Structures
@@ -63,10 +42,10 @@ The compiler follows a streamlined three-phase approach:
 #### Symbol Table Entry (`SYM_T`)
 ```c
 typedef struct { 
-    char type;          // 'I'=Integer, 'F'=Function, 'T'=Target
+    char type;          // 'I'=Integer, 'F'=Function, 'S'=String, 'T'=Target
     char name[23];      // Symbol name
     char asmName[8];    // Generated assembly name
-    int sz;             // Size in bytes
+    int sz;             // Size in DWORDs (variables)
     char *str;          // String pointer
 } SYM_T;
 ```
@@ -82,11 +61,11 @@ typedef struct {
 
 #### Number Recognition
 - **`checkNumber(char *w, int base)`** - Parses numbers in multiple bases:
-  - Binary: `%1010` (prefix `%`)
-  - Decimal: `#123` or `123` (prefix `#` or none)
-  - Hexadecimal: `$FF` (prefix `$`)
+  - Binary: `%10100011` (prefix `%`)
+  - Decimal: `#12345` or `12345` (prefix `#` or none)
+  - Hexadecimal: `$FFED` (prefix `$`)
   - Character literals: `'Y'` (single quotes)
-  - Supports negative numbers with `-` prefix
+  - Negative numbers put the `-` after the base prefix: `-5`, `#-5` (base 10 only).
 
 ### 2. Symbol Management
 - **`findSymbol(char *name, char type)`** - Locates symbol by name and type
@@ -158,13 +137,25 @@ var buf 100 allot   // Declare variable with size 100 DWORDs
 condition if        // Conditional execution
   // code
 then
+(else is not supported)
 
-begin               // Loops
+begin               // Loop start
   // code
   condition
-while               // While loop
-again               // Infinite loop
-until               // Until loop
+until               // Jump back to begin while condition is false
+```
+
+```forth
+begin               // Loop start
+  // code
+  condition
+while               // Jump back to begin while condition is nonzero (not ANSI Forth)
+```
+
+```forth
+begin               // Loop start
+  // code
+again               // Infinite loop (leave with exit)
 ```
 
 **Stack Operations:**
@@ -189,10 +180,12 @@ c!                  // Store 8-bit (byte) value to address
 **Register, Locals, and System Operations:**
 ```forth
 ->reg1              // Copy TOS to EAX (no-op, EAX is TOS)
-->reg2              // Copy TOS to EBX
-->reg3              // Copy TOS to ECX
-->reg4              // Copy TOS to EDX
+->reg2              // Move TOS to EBX (removes it from the stack)
+->reg3              // Move TOS to ECX (removes it from the stack)
+->reg4              // Move TOS to EDX (removes it from the stack)
 sys                 // Execute system call (INT 0x80)
+argc                // Push the number of command-line arguments
+arg                 // ( n -- s ) Replace n with argv[n], a C string address
 +locs               // Add 24 to EDI (allocate 6 locals)
 -locs               // Subtract 24 from EDI (free last 6 locals)
 l0..l5              // Push addr of local #x to the stack
@@ -208,14 +201,16 @@ a-                  // Decrement A register variable
 
 **String Literals:**
 ```forth
-s" Hello"           // Push string address to stack
+s" Hello\n"         // Push address of a zero-terminated string
 ```
+
+String escapes: `\n` (newline), `\r` (carriage return), `\t` (tab), and `\e` (escape, 27). Any other backslash sequence produces the character after the backslash, so `\"` gives `"` and `\\` gives `\`. The string ends at the next unescaped `"`.
 **Arithmetic and Logic:**
 ```forth
 + - * /             // Basic arithmetic
 /mod                // Division with quotient and remainder
 < = <> >            // Comparisons
-AND OR XOR          // Bitwise operations
+and or xor          // Bitwise operations
 ```
 
 **Source Code Comments:**
@@ -236,18 +231,14 @@ end-code
 
 ### 5. Platform-Specific Code Generation
 
-#### Cross-Platform Support
+#### Target Platform
 
 **Linux (32-bit):**
 - ELF executable format
 - No external library dependencies
 - Direct system calls via `sys` command or `code`
+- Command-line arguments via `argc` and `arg` (argv[0] is the program name; `arg` is not bounds-checked, so only index `argc` is guaranteed to return 0)
 - Custom function call convention using EBP stack
-
-**Windows (32-bit):**
-- PE executable format
-- Windows API integration
-- Built-in console output support
 
 **Common Features:**
 - Enhanced optimization with iterative peephole passes
@@ -255,9 +246,9 @@ end-code
 - A-register variable for quick access operations
 
 ### Error Handling
+- Unterminated constructs are fatal: a `:` without `;`, a `(` without `)`, or a `code` without `end-code`.
 - Syntax errors show line number, column, and source context
 - Fatal errors terminate compilation
-- Warnings are displayed as comments in output
 
 ### Example Program
 ```forth
@@ -271,12 +262,12 @@ end-code
 
 var (counter)
 : counter  ( --n )  (counter) @ ;
-: counter! (n -- )  (counter) ! ;
+: counter! ( n -- )  (counter) ! ;
 : increment counter 1+ counter! ;
 
 var (limit)
 : limit  ( --n )  (limit) @ ;
-: limit! (n -- )  (limit) ! ;
+: limit! ( n -- )  (limit) ! ;
 
 : mil ( n--m ) 1000 dup * * ;
 
@@ -288,6 +279,34 @@ var (limit)
   until
   // Program complete
 ;
+
+: bye code
+    xor ebx, ebx
+    mov eax, 1
+    int 0x80
+end-code
+;
+```
+
+### Command-Line Arguments
+```forth
+: main ( -- exit-code )
+    argc 2 < if 0 exit then   // no argument given
+    1 arg c@ ;                // exit code = first character of argv[1]
+
+: bye code ( exit-code-- )
+    mov ebx, eax
+    mov eax, 1
+    int 0x80
+end-code
+;
+```
+Build and run:
+```
+fcl args.fth > args.asm
+fasm args.asm args
+chmod +x args
+./args Zed        # exit code 90 ('Z')
 ```
 
 ## Compilation Process
@@ -305,9 +324,9 @@ var (limit)
 - Limited error checking and recovery (errors output to stderr)
 - No floating-point support
 - Fixed-size tables and heap
-- `else` clause not yet implemented
 
 ### Key Features
+- Compact, single-file, self-contained compiler
 - Byte and word memory access (`c@`, `c!`, `@`, `!`)
 - Direct system call support via register operations
 - Pointer arithmetic and local array access via EDI and `locs`
@@ -315,7 +334,6 @@ var (limit)
 - A-register variable for optimized frequent access
 - Multi-base number literals (binary, decimal, hex, character)
 - Iterative optimization passes for better code generation
-- Compact, single-file, self-contained compiler
 - Clean separation of IRL generation and code emission
 - Stack-based execution model with register and pointer access
 - Enhanced error reporting with stderr output

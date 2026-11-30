@@ -1,6 +1,7 @@
-ARCH ?= 32
+SHELL := /bin/bash
 CXX := clang
-CFLAGS := -m$(ARCH) -O3
+CFLAGS := -m32 -O3
+.PHONY: all bin clean test bench-test
 
 # -------------------------------------------------------------------
 # Targets
@@ -8,8 +9,8 @@ CFLAGS := -m$(ARCH) -O3
 
 all: fcl
 
-fcl: fcc.c
-	$(CXX) $(CFLAGS) -o fcl fcc.c
+fcl: fcl.c
+	$(CXX) $(CFLAGS) -o fcl fcl.c
 	ls -l fcl
 
 bin: all
@@ -20,11 +21,16 @@ bin: all
 # -------------------------------------------------------------------
 
 clean:
-	rm -f fcl tlin
+	rm -f fcl test bench
 
-test: fcl tlin.fth
-	./fcl tlin.fth > tlin.asm
-	fasm tlin.asm tlin
-	chmod +x tlin
-	./tlin
-	
+test: fcl test.fth
+	./fcl test.fth > test.asm
+	fasm test.asm test
+	chmod +x test
+	./test
+
+bench-test: fcl bench.fth
+	./fcl bench.fth > bench.asm
+	fasm bench.asm bench
+	chmod +x bench
+	time ./bench

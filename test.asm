@@ -5,6 +5,7 @@ segment readable executable
 start:
 	LEA  EBP, [rstk]
 	LEA  EDI, [locs]
+	MOV  [ARGSP], ESP
 	CALL F67
 	JMP  F7
 ;---------------------------------------------
@@ -566,7 +567,7 @@ F61: ; t11
 	MOV  EAX, 115
 	CALL F3 ; emit
 	PUSH EAX
-	MOV  EAX, 999
+	MOV  EAX, 1000
 	CALL F27 ; Mil
 	PUSH EAX
 	CALL F34 ; (.)
@@ -668,5 +669,6 @@ I32      rd   3 ; buf
 I33      rd   1 ; #n
 I42      rd   1 ; x
 A        rd   1
+ARGSP    rd   1
 rstk     rd 256
 locs     rd 500

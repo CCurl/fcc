@@ -1,13 +1,4 @@
-.vs
 .vscode
-fcc.vcxproj.user
-enc_temp_folder
-Debug/
-fcc/
-Release/
-fcc.vcxproj.user
-tlin
-twin.exe
 fcl
-!binaries/fcl
-!binaries/fcw.exe
+test
+bench
