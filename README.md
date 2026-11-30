@@ -2,18 +2,6 @@
 
 FCC is a minimal and pedagogical Forth compiler written in a single C file that generates assembly code for the FASM assembler. It supports a Forth-like syntax and serves as both a learning tool for compiler construction and a functional compiler for programs.
 
-## File Structure
-
-- **Author**: Chris Curl
-- **License**: MIT License (c) 2025
-- **Language**: C
-- **Target**: 32-bit x86 Assembly (FASM format)
-
-## Files
-
-- **fcc.c**: The Forth compiler source code
-- **fcl**: The Forth compiler for Linux (built by `make` in the repo root)
-
 ## Architecture
 
 The compiler follows a streamlined three-phase approach:
@@ -73,11 +61,11 @@ typedef struct {
 
 #### Number Recognition
 - **`checkNumber(char *w, int base)`** - Parses numbers in multiple bases:
-  - Binary: `%1010` (prefix `%`)
-  - Decimal: `#123` or `123` (prefix `#` or none)
-  - Hexadecimal: `$FF` (prefix `$`)
+  - Binary: `%10100011` (prefix `%`)
+  - Decimal: `#12345` or `12345` (prefix `#` or none)
+  - Hexadecimal: `$FFED` (prefix `$`)
   - Character literals: `'Y'` (single quotes)
-  - Negative numbers put the `-` after the base prefix: `-5`, `#-5`, `$-FF`, `%-101`. (`-$FF` is an error.)
+  - Negative numbers put the `-` after the base prefix: `-5`, `#-5` (base 10 only).
 
 ### 2. Symbol Management
 - **`findSymbol(char *name, char type)`** - Locates symbol by name and type

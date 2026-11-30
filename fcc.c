@@ -29,6 +29,7 @@ void msg(int fatal, char *s) {
     if (fatal) { fprintf(stderr, "\n%s (see output for details)\n", s); exit(1); }
 }
 
+void qEOF() { if (is_eof) { msg(1, "unexpected end of file"); } }
 void qStack() { if (sp <= 0) { msg(1, "unmatched control word"); } }
 void push(int x) { stk[++sp] = x; }
 int pop() { qStack(); return stk[sp--]; }
@@ -37,13 +38,6 @@ int accept(char *str) { return strEq(token, str); }
 char *asmName(int i) { return symbols[i].asmName; }
 void gen(int op) { ++here; opcodes[here] = op; }
 void gen1(int op, int a1) { gen(op); arg1[here] = a1; }
-
-char *hAlloc(int sz) {
-    int newHere = hHere + sz;
-    if ((sz <= 0) || (HEAP_SZ <= newHere)) { return NULL; }
-    hHere = newHere;
-    return &heap[hHere - sz];
-}
 
 //---------------------------------------------------------------------------
 // Tokens
@@ -70,7 +64,7 @@ int checkNumber(char *w, int base) {
     if (*w == '%') { ++w; base = 2; }
     else if (*w == '#') { ++w; base = 10; }
     else if (*w == '$') { ++w; base = 16; }
-    if (*w == '-') { isNeg = 1; ++w; }
+    if ((*w == '-') && (base == 10)) { isNeg = 1; ++w; }
     if (*w == 0) { return 0; }
     while (*w) {
         char c = *(w++), digit = 99;
@@ -245,7 +239,7 @@ void genCode() {
             BCASE AINC:    printf("\n\tINC  [A]");
             BCASE ADEC:    printf("\n\tDEC  [A]");
             BCASE ARGC:    printf("\n\tPUSH EAX\n\tMOV  EAX, [ARGSP]\n\tMOV  EAX, [EAX]");
-            BCASE ARG:     printf("\n\tMOV  ECX, [ARGSP]\n\tMOV  EAX, [ECX+EAX*4+4]");
+            BCASE ARG:     printf("\n\tMOV  EBX, [ARGSP]\n\tMOV  EAX, [EBX+EAX*4+4]");
         }
     }
 }
@@ -304,7 +298,7 @@ void statement() {
     else if (accept("1+"))     { gen(INCTOS); }
     else if (accept("1-"))     { gen(DECTOS); }
     else if (accept("if"))     { push(addSymbol("",'T')); gen(TESTA); gen(POPA); gen1(JMPZ, stk[sp]); }
-    else if (accept("else"))   { msg(1, "ERROR: ELSE not implemented"); }
+    else if (accept("else"))   { msg(1, "ERROR: ELSE not supported"); }
     else if (accept("then"))   { gen1(TARGET, pop()); }
     else if (accept("begin"))  { push(addSymbol("",'T')); gen1(TARGET, stk[sp]); }
     else if (accept("while"))  { gen(TESTA); gen(POPA); gen1(JMPNZ, pop()); }
@@ -350,7 +344,7 @@ void statement() {
     else if (accept("a!"))     { gen(ASTO); gen(POPA); }
     else if (accept("a+"))     { gen(AINC); }
     else if (accept("a-"))     { gen(ADEC); }
-    else if (accept("("))      { while (!accept(")")) { next_token(); if (!token[0]) { msg(1, "missing )"); } } }
+    else if (accept("("))      { while (!accept(")")) { next_token(); qEOF(); } }
     else if (accept(""))       { return; }
     else { msg(1, "syntax error"); }
 }
@@ -373,10 +367,10 @@ void generateIRL() {
     here = 0;
     next_token();
     while (ch != EOF) {
-        if (accept("("))          { while (!accept(")")) { next_token(); if (!token[0]) { msg(1, "missing )"); } } }
-        else if (accept("var"))   { doVar(); continue; }
-        else if (accept("code"))  { codeStmt(); }
-        else if (accept(":"))     {
+        if (accept("(")) { while (!accept(")")) { next_token(); qEOF(); } }
+        else if (accept("var")) { doVar(); continue; }
+        else if (accept("code")) { codeStmt(); }
+        else if (accept(":")) {
             next_token();
             gen1(DEF, addSymbol(token, 'F'));
             while (1) {
@@ -435,12 +429,7 @@ void genStr(char *s) {
     printf("%s0", sep);
 }
 
-void generateCode() {
-    printf("format ELF executable");
-    printf("\n;================== code =====================");
-    printf("\nsegment readable executable");
-    genStartupCode();
-    genCode();
+void genData() {
     printf("\n\n;================== data =====================");
     printf("\nsegment readable writeable");
     printf("\n\n; code: %d entries, %d used", CODE_SZ, here);
@@ -462,6 +451,15 @@ void generateCode() {
     printf("\nrstk     rd 256");
     printf("\nlocs     rd %d\n", LOCS_SZ);
 }
+
+void generateCode() {
+    printf("format ELF executable");
+    printf("\n;================== code =====================");
+    printf("\nsegment readable executable");
+    genStartupCode();
+    genCode();
+    genData();
+ }
 
 //---------------------------------------------------------------------------
 int main(int argc, char *argv[]) {

@@ -1,8 +1,4 @@
 .vscode
-enc_temp_folder
-fcc/
-tlin
 fcl
-!binaries/fcl
-!binaries/fcw.exe
+test
 bench
