@@ -28,27 +28,18 @@ var _em
 end-code
 ;
 
-: @a  a@ @ ;				: !a  a@ ! ;
-: @a+ @a  a@ 4 + a! ;		: !a+ !a  a@ 4 + a! ;
-: @a- @a  a@ 4 - a! ;		: !a- !a  a@ 4 - a! ;
-
 : c@a   a@ c@ ;				: c!a   a@ c! ;
 : c@a+  c@a  a+ ;			: c!a+  c!a  a+ ;
 : c@a-  c@a  a- ;			: c!a-  c!a  a- ;
 
-: +L +locs  a@ l0 ! ;
-: -L l0 @  a!  -locs ;
-
 : 0= if 0 exit then 1 ;
-: ztype ( a-- ) +L  a!
+: ztype ( a-- ) a!
 	begin
 		c@a+ dup 0= 
-		if drop -L exit then
+		if drop exit then
 		emit
 	again ;
 
-
-: Mil ( n--m ) 1000 dup * * ;
 : cr 10 emit ;
 : space 32 emit ;
 : negate 0 swap - ;
@@ -57,7 +48,7 @@ var base
 var buf 32 allot
 var #n
 : (.) ( n -- )
-	+L #n a! 0 dup c!a- c!a-
+	#n a! 0 dup c!a- c!a-
 	dup 0 < if 1 #n c! negate then
 	begin
 		base @ /mod swap '0' + 
@@ -65,10 +56,12 @@ var #n
 		c!a- dup
 	while drop
 	#n c@ if '-' c!a- then
-	a@ 1+ ztype -L ;
+	a@ 1+ ztype ;
+
 : . (.) space ;
+: Mil ( n--m ) 1000 dup * * ;
 
 : main
 	10 base !
-    's' emit 1000 Mil dup (.) begin 1- dup while drop 'e' emit 
+    1000 Mil dup (.) begin 1- dup while
 	cr s" bye" ztype cr bye ;
